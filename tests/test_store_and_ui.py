@@ -8,6 +8,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 from interptoolkit.mcp import MCPServer
+from interptoolkit.sky import export_sky_layout
 from interptoolkit.store import Run, RunStore
 from interptoolkit.ui.server import make_handler
 
@@ -151,3 +152,112 @@ def test_mcp_server_stdio_and_labeling(tmp_path):
     exp_payload = json.loads(responses[5]["result"]["content"][0]["text"])
     assert exp_payload["labels"] == {"10": "Python function def"}
     assert json.loads((tmp_path / "fsky.json").read_text()) == {"10": "Python function def"}
+
+
+def test_feature_sky_export_and_live_label_overlay(tmp_path):
+    import numpy as np
+
+    runs_dir = tmp_path / "runs"
+    fake_sky_web = tmp_path / "sky-web"
+    fake_sky_web.mkdir()
+    (fake_sky_web / "index.html").write_text("<html><title>Feature Sky</title></html>")
+    (fake_sky_web / "main.js").write_text("console.log('sky');")
+
+    rng = np.random.default_rng(0)
+    dirs_a = rng.standard_normal((12, 8)).astype(np.float32)
+    dirs_b = dirs_a + rng.normal(0, 0.05, size=dirs_a.shape).astype(np.float32)
+    units_a = [
+        {
+            "unit_id": 2,
+            "fire_count": 30,
+            "fire_rate": 0.03,
+            "max_act": 2.4,
+            "max_z": 5.0,
+            "curr_purity": 0.9,
+            "next_purity": 0.5,
+            "out_top5": [{"tok": "pona", "logit": 3.0}],
+            "top_contexts": [{"act": 2.4, "prev": "li", "curr": "pona", "next": ".", "tokens": ["mi", "li", "pona", "."], "focus": 2}],
+        }
+    ]
+
+    with Run(study="sky-study", name="layer-3", run_id="r1", model="toki", site="L3.mlp_out", basis="sae", basis_kind="sae", runs_dir=runs_dir) as r1:
+        r1.log_units(units_a, directions=dirs_a, layer=3)
+
+    with Run(study="sky-study", name="layer-4", run_id="r2", model="toki", site="L4.mlp_out", basis="sae", basis_kind="sae", runs_dir=runs_dir) as r2:
+        r2.log_units(units_a, directions=dirs_b, layer=4)
+
+    store = RunStore(runs_dir)
+    store.sync()
+    runs = store.list_runs(study="sky-study")
+    assert all(r["has_directions"] is True and r["has_sky"] is False for r in runs)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(store, sky_web_dir=fake_sky_web))
+    port = server.server_address[1]
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        info = json.loads(urllib.request.urlopen(f"{base}/api/info").read())
+        assert info["has_feature_sky"] is True
+
+        # 1. On-demand single-run sky build
+        req_build = urllib.request.Request(
+            f"{base}/api/run/sky-study/r1/sky/build",
+            data=json.dumps({"use_umap": False}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        built = json.loads(urllib.request.urlopen(req_build).read())
+        assert built["url"] == "/sky/sky-study/r1/" and built["layer"] == 3
+
+        # Inline label save from Feature Sky endpoint
+        req_lbl = urllib.request.Request(
+            f"{base}/sky/sky-study/r1/labels",
+            data=json.dumps({"layer": 3, "unit_id": 2, "label": "predicate 'pona'", "status": "verified"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        assert json.loads(urllib.request.urlopen(req_lbl).read())["n_labeled"] == 1
+
+        sky_html = urllib.request.urlopen(f"{base}/sky/sky-study/r1/").read().decode("utf-8")
+        assert "Feature Sky" in sky_html
+
+        layout = json.loads(urllib.request.urlopen(f"{base}/sky/sky-study/r1/data/layout.json").read())
+        assert layout["layer_indices"] == [3]
+        assert layout["layers"][0]["labels"]["2"] == "predicate 'pona'"
+        assert layout["interptoolkit"]["label_endpoint"] == "labels"
+
+        feats = json.loads(urllib.request.urlopen(f"{base}/sky/sky-study/r1/data/features_L3.json").read())
+        assert len(feats) == 12 and feats[2][0][2] == "pona"
+
+        traces = json.loads(urllib.request.urlopen(f"{base}/sky/sky-study/r1/data/traces.json").read())
+        assert traces == []
+
+        # 2. Multi-run galaxy build + cosine threads + per-layer label save
+        req_multi = urllib.request.Request(
+            f"{base}/api/sky/multi",
+            data=json.dumps({"runs": ["sky-study/r1", "sky-study/r2"], "use_umap": False}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        multi = json.loads(urllib.request.urlopen(req_multi).read())
+        m_url = multi["url"]
+
+        m_layout = json.loads(urllib.request.urlopen(f"{base}{m_url}data/layout.json").read())
+        assert m_layout["layer_indices"] == [3, 4]
+        assert m_layout["layers"][0]["labels"]["2"] == "predicate 'pona'"
+
+        m_threads = json.loads(urllib.request.urlopen(f"{base}{m_url}data/threads.json").read())
+        assert len(m_threads) == 1 and len(m_threads[0]) > 0
+
+        req_mlbl = urllib.request.Request(
+            f"{base}{m_url}labels",
+            data=json.dumps({"layer": 4, "unit_id": 2, "label": "layer 4 pona", "status": "verified"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        assert json.loads(urllib.request.urlopen(req_mlbl).read())["n_labeled"] == 1
+        assert store.get_labels("sky-study", "r2")["2"]["label"] == "layer 4 pona"
+    finally:
+        server.shutdown()
+        server.server_close()

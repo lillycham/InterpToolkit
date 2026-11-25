@@ -18,6 +18,7 @@ def main(argv: list[str] | None = None) -> int:
     p_ui.add_argument("--runs", default=None, help=f"Runs directory (default: {default_runs_dir()})")
     p_ui.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     p_ui.add_argument("--port", type=int, default=8780, help="Bind port (default: 8780)")
+    p_ui.add_argument("--sky-web", default=None, help="Path to feature-sky web/ directory (default: from flake input)")
 
     p_mcp = sub.add_parser("mcp", help="Run the stdio MCP server for agent-assisted interp & labeling")
     p_mcp.add_argument("--runs", default=None, help=f"Runs directory (default: {default_runs_dir()})")
@@ -33,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.cmd == "ui":
-        serve(args.runs, host=args.host, port=args.port)
+        serve(args.runs, host=args.host, port=args.port, sky_web_dir=args.sky_web)
         return 0
 
     if args.cmd == "mcp":

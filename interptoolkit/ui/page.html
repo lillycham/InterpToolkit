@@ -167,6 +167,7 @@ const PALETTE = ["#7aa2f7","#9ece6a","#e0af68","#f7768e","#bb9af7","#7dcfff","#f
 
 const state = {
   tab: "runs",
+  hasFeatureSky: false,
   studies: [],
   runs: [],
   selectedKeys: new Set(),
@@ -199,6 +200,7 @@ function setStatus(msg) {
 
 async function loadInitial(sync = false) {
   const info = await api("/api/info");
+  state.hasFeatureSky = !!info.has_feature_sky;
   document.getElementById("runs-path").textContent = info.runs_dir;
   const st = await api(`/api/studies?sync=${sync ? 1 : 0}`);
   state.studies = st.studies;
@@ -258,9 +260,15 @@ function renderRuns() {
     const s = r.summary || {};
     const checked = state.selectedKeys.has(k) ? "checked" : "";
     const pill = r.basis_kind ? `<span class="pill ${esc(r.basis_kind)}">${esc(r.basis_kind)}</span>` : "";
+    let skyLink = "";
+    if (state.hasFeatureSky && r.has_sky) {
+      skyLink = ` <a href="/sky/${esc(k)}/" target="_blank" class="pill" style="color:var(--warn);border-color:rgba(224,175,104,0.45);text-decoration:none">Sky ↗</a>`;
+    } else if (state.hasFeatureSky && r.has_directions) {
+      skyLink = ` <a href="#" data-build-sky="${esc(k)}" class="pill" style="color:var(--muted);text-decoration:none" title="Build 3-D star layout on demand">Build Sky</a>`;
+    }
     return `<tr>
       <td><input type="checkbox" data-sel="${esc(k)}" ${checked} /></td>
-      <td><a href="#" data-open-units="${esc(k)}" style="color:var(--accent);text-decoration:none;font-weight:600">${esc(r.name)}</a><div class="muted mono">${esc(r.study)}</div></td>
+      <td><a href="#" data-open-units="${esc(k)}" style="color:var(--accent);text-decoration:none;font-weight:600">${esc(r.name)}</a>${skyLink}<div class="muted mono">${esc(r.study)}</div></td>
       <td class="mono">${esc(r.model)}</td>
       <td class="mono">${esc(r.site)}</td>
       <td>${pill} <span class="mono">${esc(r.basis)}</span></td>
@@ -279,6 +287,7 @@ function renderRuns() {
       <h3 style="margin:0">Runs</h3>
       <span class="muted" style="font-size:12px">Check runs to compare in Frontiers or Diff; click a run name to inspect its units.</span>
       <button id="btn-compare-frontiers" style="margin-left:auto">Plot selected in Frontiers</button>
+      ${state.hasFeatureSky ? `<button id="btn-sky-selected">Open selected in Feature Sky</button>` : ""}
       <button id="btn-diff-selected">Diff first 2 selected</button>
     </div>
     <div style="overflow:auto">
@@ -308,6 +317,42 @@ function renderRuns() {
     });
   });
   document.getElementById("btn-compare-frontiers").onclick = () => switchTab("frontiers");
+  const skyBtn = document.getElementById("btn-sky-selected");
+  if (skyBtn) {
+    skyBtn.onclick = async () => {
+      const arr = [...state.selectedKeys];
+      if (!arr.length) { setStatus("Select one or more runs with directions first."); return; }
+      setStatus("Building Feature Sky galaxy...");
+      try {
+        const res = await fetch("/api/sky/multi", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({runs: arr}),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to build sky");
+        setStatus("Opened Feature Sky");
+        window.open(data.url, "_blank");
+      } catch (err) {
+        setStatus(`Sky error: ${err.message}`);
+      }
+    };
+  }
+  el.querySelectorAll("a[data-build-sky]").forEach(a => {
+    a.addEventListener("click", async e => {
+      e.preventDefault();
+      const k = a.dataset.buildSky;
+      setStatus(`Building Feature Sky for ${k}...`);
+      const res = await fetch(`/api/run/${k}/sky/build`, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+      const data = await res.json();
+      if (res.ok) {
+        await loadRuns(false);
+        window.open(data.url, "_blank");
+      } else {
+        setStatus(`Sky error: ${data.error}`);
+      }
+    });
+  });
   document.getElementById("btn-diff-selected").onclick = () => {
     const arr = [...state.selectedKeys];
     if (arr.length >= 2) { state.diffA = arr[0]; state.diffB = arr[1]; }
@@ -464,6 +509,7 @@ async function renderUnitsTab() {
       <label>Sort: <select id="unit-sort-sel">${axisOpts(state.unitSort)}</select></label>
       <label>Labels: <select id="unit-status-sel">${statusOpts}</select></label>
       <input id="unit-q" type="search" value="${esc(state.unitQuery)}" placeholder="Search unit, label, or token..." />
+      ${(state.hasFeatureSky && state.activeRunData?.has_sky) ? `<a class="mono" href="/sky/${esc(state.activeRunKey)}/" target="_blank" style="color:var(--warn);text-decoration:none">Open in Feature Sky ↗</a>` : ""}
       <a class="mono" href="/api/run/${esc(state.activeRunKey)}/labels.feature-sky.json" target="_blank" style="color:var(--accent);text-decoration:none;margin-left:auto">Export feature-sky JSON</a>
       <span class="muted">${filtered.length} / ${units.length} alive</span>
     </div>
@@ -588,11 +634,13 @@ function renderUnitCard(u) {
   const stOpts = ["verified", "hypothesis", "auto", "polysemantic", "noise"]
     .map(s => `<option value="${s}" ${s === stCur ? "selected" : ""}>${s}</option>`).join("");
 
+  const canSky = state.hasFeatureSky && (state.activeRunData?.has_sky || state.activeRunData?.has_directions);
   el.innerHTML = `
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
       <h3 style="margin:0">Unit #${u.unit_id}</h3>
       ${meta.basis_kind ? `<span class="pill ${esc(meta.basis_kind)}">${esc(meta.basis_kind)}</span>` : ""}
       <span class="mono muted">${esc(meta.model)} · ${esc(meta.site)}</span>
+      ${canSky ? `<button id="btn-locate-sky" style="margin-left:auto">Locate in Feature Sky ↗</button>` : ""}
     </div>
     <div style="background:var(--panel-2);border-radius:6px;padding:10px;margin-bottom:12px">
       <div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap">
@@ -619,6 +667,23 @@ function renderUnitCard(u) {
     <h3>Top Activating Contexts</h3>
     <div>${ctxs || '<span class="muted">None</span>'}</div>`;
 
+  const locBtn = document.getElementById("btn-locate-sky");
+  if (locBtn) {
+    locBtn.onclick = async () => {
+      let layerNum = 0;
+      const m = String(meta.site || "").match(/^L(\d+)/);
+      if (m) layerNum = Number(m[1]);
+      if (!state.activeRunData?.has_sky) {
+        setStatus("Building Feature Sky layout...");
+        const res = await fetch(`/api/run/${state.activeRunKey}/sky/build`, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+        const data = await res.json();
+        if (!res.ok) { setStatus(`Sky error: ${data.error}`); return; }
+        layerNum = data.layer ?? layerNum;
+        state.activeRunData.has_sky = true;
+      }
+      window.open(`/sky/${state.activeRunKey}/#L${layerNum}#${u.unit_id}`, "_blank");
+    };
+  }
   document.getElementById("lbl-save").onclick = async () => {
     const payload = {
       unit_id: u.unit_id,

@@ -1,9 +1,15 @@
 {
   description = "InterpToolkit: reusable SAE feature and neuron basis interpretability infrastructure";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    feature-sky = {
+      url = "path:/Users/lcham/devel/feature-sky";
+      flake = false;
+    };
+  };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, feature-sky }:
     let
       systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" "x86_64-linux" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
@@ -20,6 +26,9 @@
           dependencies = [ torch numpy ];
           nativeCheckInputs = [ pytestCheckHook ];
           pythonImportsCheck = [ "interptoolkit" ];
+          makeWrapperArgs = [
+            "--set-default" "INTERPTOOLKIT_FEATURE_SKY_WEB" "${feature-sky}/web"
+          ];
         };
     in {
       lib.package = package;
@@ -39,6 +48,7 @@
           pythonEnv = pkgs.python3.withPackages (ps: with ps; [
             torch
             numpy
+            umap-learn
             transformers
             safetensors
             huggingface-hub
@@ -52,6 +62,7 @@
               # Stable symlink for editors, since store paths change on updates.
               ln -sfn "${pythonEnv}" .python-env
               export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
+              export INTERPTOOLKIT_FEATURE_SKY_WEB="''${INTERPTOOLKIT_FEATURE_SKY_WEB:-${feature-sky}/web}"
             '';
           };
         });

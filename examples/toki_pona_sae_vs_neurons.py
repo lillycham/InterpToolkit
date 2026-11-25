@@ -177,7 +177,7 @@ def main() -> None:
                 **nat_sum,
             })
             r_nat.log_curve("faithfulness_frontier", nat_frontier)
-            r_nat.log_units(nat_units)
+            r_nat.log_units(nat_units, directions=nat_l20_basis.directions(), layer=last_layer)
 
         with Run(
             study=args.study,
@@ -200,7 +200,7 @@ def main() -> None:
                 **sae_sum,
             })
             r_sae.log_curve("faithfulness_frontier", sae_frontier)
-            r_sae.log_units(sae_units)
+            r_sae.log_units(sae_units, directions=sae_l20_basis.directions(), layer=last_layer)
 
 
 if __name__ == "__main__":

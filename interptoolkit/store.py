@@ -81,6 +81,8 @@ class RunStore:
                     summary_json TEXT NOT NULL,
                     has_curves INTEGER NOT NULL DEFAULT 0,
                     has_matrices INTEGER NOT NULL DEFAULT 0,
+                    has_sky INTEGER NOT NULL DEFAULT 0,
+                    has_directions INTEGER NOT NULL DEFAULT 0,
                     n_units INTEGER NOT NULL DEFAULT 0,
                     n_labeled INTEGER NOT NULL DEFAULT 0,
                     mtime REAL NOT NULL DEFAULT 0,
@@ -91,6 +93,10 @@ class RunStore:
             cols = {r["name"] for r in conn.execute("PRAGMA table_info(runs)").fetchall()}
             if "n_labeled" not in cols:
                 conn.execute("ALTER TABLE runs ADD COLUMN n_labeled INTEGER NOT NULL DEFAULT 0")
+            if "has_sky" not in cols:
+                conn.execute("ALTER TABLE runs ADD COLUMN has_sky INTEGER NOT NULL DEFAULT 0")
+            if "has_directions" not in cols:
+                conn.execute("ALTER TABLE runs ADD COLUMN has_directions INTEGER NOT NULL DEFAULT 0")
 
     def run_dir(self, study: str, run_id: str) -> Path:
         return self.root / _slug(study) / _slug(run_id)
@@ -110,6 +116,8 @@ class RunStore:
         matrices_path = rdir / "matrices.json"
         units_path = rdir / "units.jsonl"
         labels_path = rdir / "labels.json"
+        sky_layout_path = rdir / "artifacts" / "sky" / "layout.json"
+        dirs_path = rdir / "artifacts" / "directions.npz"
 
         n_units = 0
         if units_path.exists():
@@ -127,7 +135,7 @@ class RunStore:
 
         mtime = max(
             p.stat().st_mtime
-            for p in (meta_path, summary_path, curves_path, matrices_path, units_path, labels_path)
+            for p in (meta_path, summary_path, curves_path, matrices_path, units_path, labels_path, sky_layout_path, dirs_path)
             if p.exists()
         )
 
@@ -138,8 +146,8 @@ class RunStore:
             INSERT OR REPLACE INTO runs (
                 study, run_id, name, created_at, model, architecture, site,
                 basis, basis_kind, l0, tags_json, summary_json,
-                has_curves, has_matrices, n_units, n_labeled, mtime
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                has_curves, has_matrices, has_sky, has_directions, n_units, n_labeled, mtime
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 study,
@@ -156,6 +164,8 @@ class RunStore:
                 json.dumps(summary),
                 int(curves_path.exists()),
                 int(matrices_path.exists()),
+                int(sky_layout_path.exists()),
+                int(dirs_path.exists()),
                 n_units,
                 n_labeled,
                 mtime,
@@ -233,6 +243,8 @@ class RunStore:
             d["summary"] = json.loads(d.pop("summary_json"))
             d["has_curves"] = bool(d["has_curves"])
             d["has_matrices"] = bool(d["has_matrices"])
+            d["has_sky"] = bool(d["has_sky"])
+            d["has_directions"] = bool(d["has_directions"])
             out.append(d)
         return out
 
@@ -335,6 +347,8 @@ class RunStore:
             "matrices": matrices,
             "n_units": n_units,
             "n_labeled": len(labels),
+            "has_sky": (rdir / "artifacts" / "sky" / "layout.json").exists(),
+            "has_directions": (rdir / "artifacts" / "directions.npz").exists(),
         }
 
     def get_units(
@@ -524,12 +538,41 @@ class Run:
         }
         (self.dir / "matrices.json").write_text(json.dumps(self._matrices, indent=2))
 
-    def log_units(self, unit_records: Sequence[dict[str, Any]]) -> None:
+    def log_directions(self, directions: Any, *, layer: int | None = None) -> Path:
+        """Save unit-normalized basis directions (float16) to `artifacts/directions.npz`."""
+        import numpy as np
+
+        if hasattr(directions, "detach"):
+            arr = directions.detach().float().cpu().numpy()
+        else:
+            arr = np.asarray(directions, dtype=np.float32)
+        norms = np.linalg.norm(arr, axis=1, keepdims=True)
+        unit = (arr / np.maximum(norms, 1e-12)).astype(np.float16)
+
+        if layer is None:
+            m = re.match(r"^L(\d+)", str(self.meta.get("site", "")))
+            layer = int(m.group(1)) if m else 0
+
+        art_dir = self.dir / "artifacts"
+        art_dir.mkdir(parents=True, exist_ok=True)
+        path = art_dir / "directions.npz"
+        np.savez_compressed(path, directions=unit, layer=np.int64(layer))
+        return path
+
+    def log_units(
+        self,
+        unit_records: Sequence[dict[str, Any]],
+        *,
+        directions: Any | None = None,
+        layer: int | None = None,
+    ) -> None:
         units_path = self.dir / "units.jsonl"
         with units_path.open("w", encoding="utf-8") as f:
             for rec in unit_records:
                 f.write(json.dumps(rec) + "\n")
         self._units_written = True
+        if directions is not None:
+            self.log_directions(directions, layer=layer)
 
     def save_json_artifact(self, filename: str, data: Any) -> Path:
         art_dir = self.dir / "artifacts"

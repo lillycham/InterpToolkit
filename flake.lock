@@ -1,5 +1,18 @@
 {
   "nodes": {
+    "feature-sky": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795581120,
+        "narHash": "sha256-4vK3vRncO5D48HGWm5OuTHbAo4BJBZPUi4QQpYIU8Tc=",
+        "path": "/Users/lcham/devel/feature-sky",
+        "type": "path"
+      },
+      "original": {
+        "path": "/Users/lcham/devel/feature-sky",
+        "type": "path"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795371335,
@@ -18,6 +31,7 @@
     },
     "root": {
       "inputs": {
+        "feature-sky": "feature-sky",
         "nixpkgs": "nixpkgs"
       }
     }

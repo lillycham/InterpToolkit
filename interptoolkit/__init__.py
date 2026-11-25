@@ -13,6 +13,7 @@ from .metrics import (
 )
 from .sae import BaseSAE, GenericSAE, TopKSAE, load_sae, train_topk_sae
 from .sites import Site, SiteKind, hooks
+from .sky import build_multi_run_sky, build_run_sky, default_feature_sky_web, export_sky_layout
 from .store import Run, RunStore, default_runs_dir
 
 __all__ = [
@@ -34,12 +35,16 @@ __all__ = [
     "TopKSAE",
     "ablate_units",
     "basis_overlap",
+    "build_multi_run_sky",
+    "build_run_sky",
     "collect_activations",
     "compute_unit_scales",
+    "default_feature_sky_web",
     "default_runs_dir",
     "eval_basis_units",
     "eval_faithfulness",
     "eval_nll_and_kl",
+    "export_sky_layout",
     "hooks",
     "load_sae",
     "pad_sequences",
