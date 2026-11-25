@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interptoolkit"
+version = "0.1.0"
+description = "Reusable infrastructure for SAE feature and neuron basis interpretability research"
+requires-python = ">=3.11"
+dependencies = ["torch", "numpy"]
+
+[project.optional-dependencies]
+hf = ["transformers", "safetensors", "huggingface-hub"]
+
+[project.scripts]
+interptoolkit = "interptoolkit.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["interptoolkit*"]
+
+[tool.setuptools.package-data]
+"interptoolkit.ui" = ["page.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

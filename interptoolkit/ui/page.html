@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>InterpToolkit</title>
+<style>
+  :root {
+    --bg: #0f1116;
+    --panel: #161922;
+    --panel-2: #1d212e;
+    --border: #2a3040;
+    --text: #e6e9f2;
+    --muted: #8e96aa;
+    --accent: #7aa2f7;
+    --accent-2: #9ece6a;
+    --warn: #e0af68;
+    --danger: #f7768e;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; font-size: 15px; letter-spacing: 0.2px; }
+  .runs-path { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  nav { display: flex; gap: 6px; margin-left: auto; }
+  button, select, input {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.active { background: var(--accent); color: #0b0d12; border-color: var(--accent); font-weight: 600; }
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  main { padding: 16px 18px; max-width: 1500px; margin: 0 auto; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .card h3 { margin: 0 0 10px 0; font-size: 14px; color: var(--text); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    text-align: left;
+    padding: 7px 9px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; }
+  tr:hover td { background: rgba(122, 162, 247, 0.07); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-family: var(--mono);
+    border: 1px solid var(--border);
+  }
+  .pill.neuron { background: rgba(158, 206, 106, 0.14); color: var(--accent-2); border-color: rgba(158, 206, 106, 0.35); }
+  .pill.sae { background: rgba(122, 162, 247, 0.14); color: var(--accent); border-color: rgba(122, 162, 247, 0.35); }
+  .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: start; }
+  .grid-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; }
+  .muted { color: var(--muted); }
+  .empty { padding: 32px; text-align: center; color: var(--muted); }
+  .tok {
+    display: inline-block;
+    padding: 1px 4px;
+    margin: 1px 2px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .tok.focus {
+    background: rgba(122, 162, 247, 0.32);
+    border: 1px solid var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .bar-track { flex: 1; height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--accent); }
+  .ctx-row { padding: 6px 8px; border-radius: 6px; background: var(--panel-2); margin-bottom: 6px; }
+  .kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .kv { background: var(--panel-2); border-radius: 6px; padding: 7px 9px; }
+  .kv .k { font-size: 11px; color: var(--muted); }
+  .kv .v { font-family: var(--mono); font-size: 14px; font-weight: 600; }
+  .scroll-table { max-height: 440px; overflow: auto; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">InterpToolkit</div>
+    <div id="runs-path" class="runs-path"></div>
+  </div>
+  <nav>
+    <button data-tab="runs" class="active">Runs</button>
+    <button data-tab="frontiers">Frontiers &amp; Matrices</button>
+    <button data-tab="units">Unit Explorer</button>
+    <button data-tab="diff">Run Diff</button>
+  </nav>
+</header>
+
+<div class="toolbar">
+  <label>Study:
+    <select id="study-select"><option value="">All studies</option></select>
+  </label>
+  <label>Basis:
+    <select id="basis-select">
+      <option value="">All</option>
+      <option value="neuron">neuron</option>
+      <option value="sae">sae</option>
+    </select>
+  </label>
+  <input id="search-input" type="search" placeholder="Filter runs (model, basis, site, tag)..." style="min-width:230px" />
+  <button id="sync-btn">Resync disk</button>
+  <span id="status-msg" class="muted" style="margin-left:auto;font-size:12px"></span>
+</div>
+
+<main>
+  <section id="tab-runs"></section>
+  <section id="tab-frontiers" style="display:none"></section>
+  <section id="tab-units" style="display:none"></section>
+  <section id="tab-diff" style="display:none"></section>
+</main>
+
+<script>
+const PALETTE = ["#7aa2f7","#9ece6a","#e0af68","#f7768e","#bb9af7","#7dcfff","#ff9e64","#73daca"];
+
+const state = {
+  tab: "runs",
+  studies: [],
+  runs: [],
+  selectedKeys: new Set(),
+  activeRunKey: null,
+  activeRunData: null,
+  activeUnits: [],
+  selectedUnit: null,
+  xAxis: "max_z",
+  yAxis: "curr_purity",
+  unitSort: "max_z",
+  unitQuery: "",
+  unitStatusFilter: "",
+  diffA: "",
+  diffB: "",
+};
+
+const runKey = r => `${r.study}/${r.run_id}`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v, d=3) => (typeof v === "number" && Number.isFinite(v)) ? Number(v.toFixed(d)) : "—";
+
+async function api(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+function setStatus(msg) {
+  document.getElementById("status-msg").textContent = msg;
+}
+
+async function loadInitial(sync = false) {
+  const info = await api("/api/info");
+  document.getElementById("runs-path").textContent = info.runs_dir;
+  const st = await api(`/api/studies?sync=${sync ? 1 : 0}`);
+  state.studies = st.studies;
+  const sel = document.getElementById("study-select");
+  const prev = sel.value;
+  sel.innerHTML = `<option value="">All studies (${st.studies.reduce((a,b)=>a+b.n_runs,0)})</option>` +
+    st.studies.map(s => `<option value="${esc(s.study)}">${esc(s.study)} (${s.n_runs})</option>`).join("");
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  await loadRuns(false);
+}
+
+async function loadRuns(sync = false) {
+  const study = document.getElementById("study-select").value;
+  const basis = document.getElementById("basis-select").value;
+  const q = document.getElementById("search-input").value.trim();
+  const params = new URLSearchParams();
+  if (study) params.set("study", study);
+  if (basis) params.set("basis_kind", basis);
+  if (q) params.set("q", q);
+  if (sync) params.set("sync", "1");
+  const data = await api(`/api/runs?${params}`);
+  state.runs = data.runs;
+  setStatus(`${state.runs.length} run(s)`);
+  if (!state.activeRunKey && state.runs.length) {
+    const withUnits = state.runs.find(r => r.n_units > 0) || state.runs[0];
+    state.activeRunKey = runKey(withUnits);
+  }
+  if (!state.diffA && state.runs.length >= 1) state.diffA = runKey(state.runs[0]);
+  if (!state.diffB && state.runs.length >= 2) state.diffB = runKey(state.runs[1]);
+  render();
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  ["runs","frontiers","units","diff"].forEach(t => {
+    document.getElementById(`tab-${t}`).style.display = (t === tab) ? "" : "none";
+  });
+  render();
+}
+
+function render() {
+  if (state.tab === "runs") renderRuns();
+  else if (state.tab === "frontiers") renderFrontiers();
+  else if (state.tab === "units") renderUnitsTab();
+  else if (state.tab === "diff") renderDiffTab();
+}
+
+function renderRuns() {
+  const el = document.getElementById("tab-runs");
+  if (!state.runs.length) {
+    el.innerHTML = `<div class="card empty">No runs found yet. Log a run with <code>interptoolkit.Run(...)</code> or click Resync disk.</div>`;
+    return;
+  }
+  const rows = state.runs.map(r => {
+    const k = runKey(r);
+    const s = r.summary || {};
+    const checked = state.selectedKeys.has(k) ? "checked" : "";
+    const pill = r.basis_kind ? `<span class="pill ${esc(r.basis_kind)}">${esc(r.basis_kind)}</span>` : "";
+    return `<tr>
+      <td><input type="checkbox" data-sel="${esc(k)}" ${checked} /></td>
+      <td><a href="#" data-open-units="${esc(k)}" style="color:var(--accent);text-decoration:none;font-weight:600">${esc(r.name)}</a><div class="muted mono">${esc(r.study)}</div></td>
+      <td class="mono">${esc(r.model)}</td>
+      <td class="mono">${esc(r.site)}</td>
+      <td>${pill} <span class="mono">${esc(r.basis)}</span></td>
+      <td class="mono">${r.l0 ?? "—"}</td>
+      <td class="mono">${fmt(s.delta_nll, 4)}</td>
+      <td class="mono">${fmt(s.r2, 4)}</td>
+      <td class="mono">${fmt(s.max_z_med, 2)}</td>
+      <td class="mono">${fmt(s.curr_pur_med, 2)}</td>
+      <td class="mono">${fmt(s.intra_cos_med, 3)}</td>
+      <td class="mono">${r.n_labeled || 0} / ${r.n_units || s.n_alive || "—"}</td>
+    </tr>`;
+  }).join("");
+
+  el.innerHTML = `<div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <h3 style="margin:0">Runs</h3>
+      <span class="muted" style="font-size:12px">Check runs to compare in Frontiers or Diff; click a run name to inspect its units.</span>
+      <button id="btn-compare-frontiers" style="margin-left:auto">Plot selected in Frontiers</button>
+      <button id="btn-diff-selected">Diff first 2 selected</button>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr>
+          <th></th><th>Run / Study</th><th>Model</th><th>Site</th><th>Basis</th><th>L0</th>
+          <th>ΔNLL</th><th>R²</th><th>max_z (med)</th><th>curr_pur</th><th>intra_cos</th><th>Labeled / Units</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </div>`;
+
+  el.querySelectorAll("input[data-sel]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.selectedKeys.add(cb.dataset.sel);
+      else state.selectedKeys.delete(cb.dataset.sel);
+    });
+  });
+  el.querySelectorAll("a[data-open-units]").forEach(a => {
+    a.addEventListener("click", e => {
+      e.preventDefault();
+      state.activeRunKey = a.dataset.openUnits;
+      state.activeRunData = null;
+      state.selectedUnit = null;
+      switchTab("units");
+    });
+  });
+  document.getElementById("btn-compare-frontiers").onclick = () => switchTab("frontiers");
+  document.getElementById("btn-diff-selected").onclick = () => {
+    const arr = [...state.selectedKeys];
+    if (arr.length >= 2) { state.diffA = arr[0]; state.diffB = arr[1]; }
+    switchTab("diff");
+  };
+}
+
+function svgLineChart(seriesList, xKey, yKey, title) {
+  const W = 520, H = 270, pad = {l: 54, r: 18, t: 26, b: 38};
+  const allPts = seriesList.flatMap(s => s.points).filter(p => typeof p[xKey] === "number" && typeof p[yKey] === "number");
+  if (!allPts.length) return `<div class="muted">No numeric data for ${esc(yKey)} vs ${esc(xKey)}</div>`;
+
+  let xmin = Math.min(...allPts.map(p => p[xKey])), xmax = Math.max(...allPts.map(p => p[xKey]));
+  let ymin = Math.min(...allPts.map(p => p[yKey])), ymax = Math.max(...allPts.map(p => p[yKey]));
+  if (xmin === xmax) { xmin -= 1; xmax += 1; }
+  if (ymin === ymax) { ymin -= 0.1; ymax += 0.1; }
+  const ypad = (ymax - ymin) * 0.08;
+  ymin -= ypad; ymax += ypad;
+
+  const sx = x => pad.l + ((x - xmin) / (xmax - xmin)) * (W - pad.l - pad.r);
+  const sy = y => H - pad.b - ((y - ymin) / (ymax - ymin)) * (H - pad.t - pad.b);
+
+  let grid = "";
+  for (let i = 0; i <= 4; i++) {
+    const yv = ymin + (i / 4) * (ymax - ymin);
+    const yp = sy(yv);
+    grid += `<line x1="${pad.l}" y1="${yp}" x2="${W - pad.r}" y2="${yp}" stroke="#232838" />`;
+    grid += `<text x="${pad.l - 6}" y="${yp + 4}" text-anchor="end" fill="#8e96aa" font-size="11">${yv.toFixed(3)}</text>`;
+  }
+  for (let i = 0; i <= 4; i++) {
+    const xv = xmin + (i / 4) * (xmax - xmin);
+    const xp = sx(xv);
+    grid += `<text x="${xp}" y="${H - pad.b + 16}" text-anchor="middle" fill="#8e96aa" font-size="11">${xv.toFixed(1)}</text>`;
+  }
+
+  let paths = "";
+  seriesList.forEach((s, idx) => {
+    const color = PALETTE[idx % PALETTE.length];
+    const pts = s.points.filter(p => typeof p[xKey] === "number" && typeof p[yKey] === "number").sort((a,b) => a[xKey] - b[xKey]);
+    if (!pts.length) return;
+    const d = pts.map((p, i) => `${i ? "L" : "M"} ${sx(p[xKey]).toFixed(1)} ${sy(p[yKey]).toFixed(1)}`).join(" ");
+    paths += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" />`;
+    pts.forEach(p => {
+      paths += `<circle cx="${sx(p[xKey]).toFixed(1)}" cy="${sy(p[yKey]).toFixed(1)}" r="4" fill="${color}"><title>${esc(s.label)}: ${xKey}=${p[xKey]}, ${yKey}=${p[yKey]}</title></circle>`;
+    });
+  });
+
+  const legend = seriesList.map((s, i) =>
+    `<span class="legend-item"><span class="swatch" style="background:${PALETTE[i % PALETTE.length]}"></span>${esc(s.label)}</span>`
+  ).join("");
+
+  return `<div>
+    <svg viewBox="0 0 ${W} ${H}">
+      <text x="${pad.l}" y="16" fill="#e6e9f2" font-size="12" font-weight="600">${esc(title)}</text>
+      ${grid}${paths}
+      <text x="${(pad.l + W - pad.r)/2}" y="${H - 5}" text-anchor="middle" fill="#8e96aa" font-size="11">${esc(xKey)}</text>
+    </svg>
+    <div class="legend">${legend}</div>
+  </div>`;
+}
+
+async function renderFrontiers() {
+  const el = document.getElementById("tab-frontiers");
+  const keys = state.selectedKeys.size ? [...state.selectedKeys] : state.runs.filter(r => r.has_curves || r.has_matrices).slice(0, 8).map(runKey);
+  if (!keys.length) {
+    el.innerHTML = `<div class="card empty">No runs with curves or matrices found.</div>`;
+    return;
+  }
+  const loaded = await Promise.all(keys.map(k => api(`/api/run/${k}`)));
+  const curveGroups = {};
+  const matItems = [];
+  loaded.forEach(d => {
+    const label = `${d.meta.model || d.meta.name} / ${d.meta.basis || d.meta.name}`;
+    Object.entries(d.curves || {}).forEach(([cname, pts]) => {
+      (curveGroups[cname] ||= []).push({label, points: pts});
+    });
+    Object.entries(d.matrices || {}).forEach(([mname, mat]) => {
+      matItems.push({label: `${label} — ${mname}`, mat});
+    });
+  });
+
+  let html = `<div class="grid-charts">`;
+  Object.entries(curveGroups).forEach(([cname, series]) => {
+    const sample = series[0]?.points?.[0] || {};
+    const xKey = "l0" in sample ? "l0" : ("keep_frac" in sample ? "keep_frac" : Object.keys(sample)[0]);
+    const yKeys = Object.keys(sample).filter(k => k !== xKey && typeof sample[k] === "number" && ["delta_nll","r2","nll","kl"].includes(k));
+    (yKeys.length ? yKeys : Object.keys(sample).filter(k => k !== xKey && typeof sample[k] === "number").slice(0, 2)).forEach(yk => {
+      html += `<div class="card"><h3>${esc(cname)}: ${esc(yk)} vs ${esc(xKey)}</h3>${svgLineChart(series, xKey, yk, `${yk} vs ${xKey}`)}</div>`;
+    });
+  });
+  html += `</div>`;
+
+  if (matItems.length) {
+    html += `<div class="grid-charts">` + matItems.map(({label, mat}) => {
+      const head = `<tr><th></th>${mat.cols.map(c => `<th class="mono">${esc(c)}</th>`).join("")}</tr>`;
+      const body = mat.rows.map((r, ri) => `<tr><td class="mono">${esc(r)}</td>${
+        mat.values[ri].map(v => {
+          const alpha = Math.max(0.05, Math.min(0.85, Math.abs(v)));
+          return `<td class="mono" style="background:rgba(122,162,247,${alpha.toFixed(2)})">${fmt(v, 3)}</td>`;
+        }).join("")
+      }</tr>`).join("");
+      return `<div class="card"><h3>${esc(label)}</h3><div style="overflow:auto"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
+    }).join("") + `</div>`;
+  }
+  el.innerHTML = html;
+}
+
+async function renderUnitsTab() {
+  const el = document.getElementById("tab-units");
+  if (!state.runs.length) {
+    el.innerHTML = `<div class="card empty">No runs available.</div>`;
+    return;
+  }
+  const runOpts = state.runs.map(r => {
+    const k = runKey(r);
+    return `<option value="${esc(k)}" ${k === state.activeRunKey ? "selected" : ""}>${esc(r.name)} (${esc(r.basis_kind || "run")}, ${r.n_units} units)</option>`;
+  }).join("");
+
+  if (!state.activeRunKey) state.activeRunKey = runKey(state.runs[0]);
+  if (!state.activeRunData || runKey(state.activeRunData.meta) !== state.activeRunKey) {
+    state.activeRunData = await api(`/api/run/${state.activeRunKey}`);
+    const ures = await api(`/api/run/${state.activeRunKey}/units`);
+    state.activeUnits = ures.units || [];
+    state.selectedUnit = state.activeUnits[0] || null;
+  }
+
+  const units = state.activeUnits;
+  const numKeys = units.length
+    ? Object.keys(units[0]).filter(k => typeof units[0][k] === "number" && k !== "unit_id")
+    : ["max_z", "curr_purity"];
+  if (!numKeys.includes(state.xAxis)) state.xAxis = numKeys[0] || "max_z";
+  if (!numKeys.includes(state.yAxis)) state.yAxis = numKeys[1] || numKeys[0] || "curr_purity";
+
+  const ql = state.unitQuery.trim().toLowerCase();
+  const sf = state.unitStatusFilter;
+  const filtered = units.filter(u => {
+    if (sf === "labeled" && !u.label) return false;
+    if (sf === "unlabeled" && u.label) return false;
+    if (sf && sf !== "labeled" && sf !== "unlabeled" && u.label_status !== sf) return false;
+    if (!ql) return true;
+    const hay = `#${u.unit_id} ${u.label||""} ${u.label_notes||""} ${(u.label_tags||[]).join(" ")} ${(u.out_top5||[]).map(t=>t.tok).join(" ")} ${(u.top_contexts||[]).map(c=>c.curr+" "+c.next).join(" ")}`.toLowerCase();
+    return hay.includes(ql);
+  }).sort((a, b) => (b[state.unitSort] ?? -1e9) - (a[state.unitSort] ?? -1e9));
+
+  const axisOpts = cur => numKeys.map(k => `<option value="${esc(k)}" ${k === cur ? "selected" : ""}>${esc(k)}</option>`).join("");
+  const statusOpts = ["", "unlabeled", "labeled", "auto", "hypothesis", "verified", "polysemantic", "noise"]
+    .map(s => `<option value="${s}" ${s === sf ? "selected" : ""}>${s || "All statuses"}</option>`).join("");
+
+  el.innerHTML = `
+    <div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label>Run: <select id="unit-run-sel">${runOpts}</select></label>
+      <label>X: <select id="unit-x-sel">${axisOpts(state.xAxis)}</select></label>
+      <label>Y: <select id="unit-y-sel">${axisOpts(state.yAxis)}</select></label>
+      <label>Sort: <select id="unit-sort-sel">${axisOpts(state.unitSort)}</select></label>
+      <label>Labels: <select id="unit-status-sel">${statusOpts}</select></label>
+      <input id="unit-q" type="search" value="${esc(state.unitQuery)}" placeholder="Search unit, label, or token..." />
+      <a class="mono" href="/api/run/${esc(state.activeRunKey)}/labels.feature-sky.json" target="_blank" style="color:var(--accent);text-decoration:none;margin-left:auto">Export feature-sky JSON</a>
+      <span class="muted">${filtered.length} / ${units.length} alive</span>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div class="card">
+          <h3>${esc(state.yAxis)} vs ${esc(state.xAxis)} (click a point to inspect)</h3>
+          <div id="scatter-box"></div>
+        </div>
+        <div class="card">
+          <div class="scroll-table">
+            <table>
+              <thead><tr>
+                <th>Unit</th><th>Label</th><th>max_z</th><th>curr_pur</th><th>next_pur</th>
+                <th>intra_cos</th><th>modes</th><th>other_cos</th><th>Top unembed</th>
+              </tr></thead>
+              <tbody>
+                ${filtered.slice(0, 200).map(u => `<tr data-uid="${u.unit_id}" style="${state.selectedUnit?.unit_id === u.unit_id ? 'background:rgba(122,162,247,0.16)' : ''};cursor:pointer">
+                  <td class="mono">#${u.unit_id}</td>
+                  <td>${u.label ? `<span>${esc(u.label)}</span> <span class="pill">${esc(u.label_status)}</span>` : '<span class="muted">—</span>'}</td>
+                  <td class="mono">${fmt(u.max_z, 2)}</td>
+                  <td class="mono">${fmt(u.curr_purity, 2)}</td>
+                  <td class="mono">${fmt(u.next_purity, 2)}</td>
+                  <td class="mono">${fmt(u.intra_cos, 3)}</td>
+                  <td class="mono">${u.n_modes ?? "—"}</td>
+                  <td class="mono">${fmt(u.nearest_other_cos, 3)}</td>
+                  <td class="mono">${esc((u.out_top5 || []).slice(0, 3).map(t => t.tok).join(", "))}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="unit-card"></div>
+    </div>`;
+
+  renderScatter(filtered);
+  renderUnitCard(state.selectedUnit);
+
+  document.getElementById("unit-run-sel").onchange = e => {
+    state.activeRunKey = e.target.value;
+    state.activeRunData = null;
+    state.selectedUnit = null;
+    renderUnitsTab();
+  };
+  document.getElementById("unit-x-sel").onchange = e => { state.xAxis = e.target.value; renderUnitsTab(); };
+  document.getElementById("unit-y-sel").onchange = e => { state.yAxis = e.target.value; renderUnitsTab(); };
+  document.getElementById("unit-sort-sel").onchange = e => { state.unitSort = e.target.value; renderUnitsTab(); };
+  document.getElementById("unit-status-sel").onchange = e => { state.unitStatusFilter = e.target.value; renderUnitsTab(); };
+  document.getElementById("unit-q").oninput = e => { state.unitQuery = e.target.value; renderUnitsTab(); };
+  el.querySelectorAll("tr[data-uid]").forEach(tr => {
+    tr.onclick = () => {
+      state.selectedUnit = units.find(u => u.unit_id === Number(tr.dataset.uid)) || null;
+      renderUnitsTab();
+    };
+  });
+}
+
+function renderScatter(units) {
+  const box = document.getElementById("scatter-box");
+  const xk = state.xAxis, yk = state.yAxis;
+  const pts = units.filter(u => typeof u[xk] === "number" && typeof u[yk] === "number");
+  if (!pts.length) { box.innerHTML = `<div class="muted">No points to plot.</div>`; return; }
+
+  const W = 560, H = 260, pad = {l: 48, r: 16, t: 14, b: 34};
+  let xmin = Math.min(...pts.map(p => p[xk])), xmax = Math.max(...pts.map(p => p[xk]));
+  let ymin = Math.min(...pts.map(p => p[yk])), ymax = Math.max(...pts.map(p => p[yk]));
+  if (xmin === xmax) { xmin -= 1; xmax += 1; }
+  if (ymin === ymax) { ymin -= 0.1; ymax += 0.1; }
+  const sx = x => pad.l + ((x - xmin) / (xmax - xmin)) * (W - pad.l - pad.r);
+  const sy = y => H - pad.b - ((y - ymin) / (ymax - ymin)) * (H - pad.t - pad.b);
+
+  let grid = "";
+  for (let i = 0; i <= 4; i++) {
+    const yv = ymin + (i/4)*(ymax - ymin), yp = sy(yv);
+    grid += `<line x1="${pad.l}" y1="${yp}" x2="${W-pad.r}" y2="${yp}" stroke="#232838" />`;
+    grid += `<text x="${pad.l-6}" y="${yp+4}" text-anchor="end" fill="#8e96aa" font-size="11">${yv.toFixed(2)}</text>`;
+    const xv = xmin + (i/4)*(xmax - xmin), xp = sx(xv);
+    grid += `<text x="${xp}" y="${H-pad.b+16}" text-anchor="middle" fill="#8e96aa" font-size="11">${xv.toFixed(2)}</text>`;
+  }
+
+  const circles = pts.map(u => {
+    const sel = state.selectedUnit?.unit_id === u.unit_id;
+    const col = sel ? "#f7768e" : (u.bimodal_mix ? "#e0af68" : "#7aa2f7");
+    const r = sel ? 6 : 3.2;
+    const op = sel ? 1 : 0.72;
+    return `<circle data-uid="${u.unit_id}" cx="${sx(u[xk]).toFixed(1)}" cy="${sy(u[yk]).toFixed(1)}" r="${r}" fill="${col}" fill-opacity="${op}" style="cursor:pointer"><title>#${u.unit_id}: ${xk}=${u[xk]}, ${yk}=${u[yk]}</title></circle>`;
+  }).join("");
+
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${grid}${circles}
+    <text x="${(pad.l+W-pad.r)/2}" y="${H-4}" text-anchor="middle" fill="#8e96aa" font-size="11">${esc(xk)}</text>
+  </svg>`;
+  box.querySelectorAll("circle[data-uid]").forEach(c => {
+    c.onclick = () => {
+      state.selectedUnit = state.activeUnits.find(u => u.unit_id === Number(c.dataset.uid)) || null;
+      renderUnitsTab();
+    };
+  });
+}
+
+function renderUnitCard(u) {
+  const el = document.getElementById("unit-card");
+  if (!u) { el.innerHTML = `<div class="empty">Select a unit to inspect.</div>`; return; }
+  const meta = state.activeRunData?.meta || {};
+  const extraMetrics = Object.entries(u)
+    .filter(([k, v]) => typeof v === "number" && !["unit_id","fire_count","fire_rate","max_act","max_z","curr_purity","next_purity"].includes(k))
+    .map(([k, v]) => `<div class="kv"><div class="k">${esc(k)}</div><div class="v">${fmt(v, 3)}</div></div>`).join("");
+
+  const maxLogit = Math.max(1e-6, ...(u.out_top5 || []).map(t => Math.abs(t.logit)));
+  const outBars = (u.out_top5 || []).map(t => `<div class="bar-row">
+    <span class="mono" style="width:90px;overflow:hidden;text-overflow:ellipsis">${esc(t.tok)}</span>
+    <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(t.logit)/maxLogit*100).toFixed(1)}%"></div></div>
+    <span class="mono muted" style="width:48px;text-align:right">${fmt(t.logit, 2)}</span>
+  </div>`).join("");
+
+  const ctxs = (u.top_contexts || []).map(c => `<div class="ctx-row">
+    <div class="muted mono" style="font-size:11px;margin-bottom:4px">act=${fmt(c.act, 3)} · ${esc(c.prev)} | <b>${esc(c.curr)}</b> → ${esc(c.next)}</div>
+    <div>${(c.tokens || []).map((t, i) => `<span class="tok ${i === c.focus ? 'focus' : ''}">${esc(t)}</span>`).join("")}</div>
+  </div>`).join("");
+
+  const stCur = u.label_status && u.label_status !== "unlabeled" ? u.label_status : "verified";
+  const stOpts = ["verified", "hypothesis", "auto", "polysemantic", "noise"]
+    .map(s => `<option value="${s}" ${s === stCur ? "selected" : ""}>${s}</option>`).join("");
+
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      <h3 style="margin:0">Unit #${u.unit_id}</h3>
+      ${meta.basis_kind ? `<span class="pill ${esc(meta.basis_kind)}">${esc(meta.basis_kind)}</span>` : ""}
+      <span class="mono muted">${esc(meta.model)} · ${esc(meta.site)}</span>
+    </div>
+    <div style="background:var(--panel-2);border-radius:6px;padding:10px;margin-bottom:12px">
+      <div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+        <input id="lbl-text" type="text" value="${esc(u.label || "")}" placeholder="Short label (leave empty to clear)..." style="flex:1;min-width:180px" />
+        <select id="lbl-status">${stOpts}</select>
+        <button id="lbl-save">Save label</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="lbl-tags" type="text" value="${esc((u.label_tags || []).join(", "))}" placeholder="tags, comma-separated" style="flex:1;min-width:140px" />
+        <input id="lbl-notes" type="text" value="${esc(u.label_notes || "")}" placeholder="Notes / caveats..." style="flex:1.6;min-width:180px" />
+      </div>
+      ${u.label_source ? `<div class="muted mono" style="font-size:11px;margin-top:5px">source: ${esc(u.label_source)}</div>` : ""}
+    </div>
+    <div class="kv-grid">
+      <div class="kv"><div class="k">max_z</div><div class="v">${fmt(u.max_z, 2)}</div></div>
+      <div class="kv"><div class="k">curr_purity</div><div class="v">${fmt(u.curr_purity, 2)}</div></div>
+      <div class="kv"><div class="k">next_purity</div><div class="v">${fmt(u.next_purity, 2)}</div></div>
+      <div class="kv"><div class="k">fire_rate</div><div class="v">${(u.fire_rate * 100).toFixed(2)}%</div></div>
+      <div class="kv"><div class="k">max_act</div><div class="v">${fmt(u.max_act, 3)}</div></div>
+      ${extraMetrics}
+    </div>
+    <h3 style="margin-top:8px">Direct Unembed Top-5</h3>
+    <div style="margin-bottom:14px">${outBars || '<span class="muted">None</span>'}</div>
+    <h3>Top Activating Contexts</h3>
+    <div>${ctxs || '<span class="muted">None</span>'}</div>`;
+
+  document.getElementById("lbl-save").onclick = async () => {
+    const payload = {
+      unit_id: u.unit_id,
+      label: document.getElementById("lbl-text").value,
+      status: document.getElementById("lbl-status").value,
+      tags: document.getElementById("lbl-tags").value,
+      notes: document.getElementById("lbl-notes").value,
+      source: "human",
+    };
+    await fetch(`/api/run/${state.activeRunKey}/labels`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload),
+    });
+    const ures = await api(`/api/run/${state.activeRunKey}/units`);
+    state.activeUnits = ures.units || [];
+    state.selectedUnit = state.activeUnits.find(x => x.unit_id === u.unit_id) || null;
+    setStatus(`Saved label for #${u.unit_id}`);
+    renderUnitsTab();
+  };
+}
+
+function svgHistOverlay(valsA, valsB, labelA, labelB, title) {
+  const W = 460, H = 190, pad = {l: 36, r: 12, t: 22, b: 28};
+  const all = [...valsA, ...valsB];
+  if (!all.length) return "";
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (lo === hi) { lo -= 0.5; hi += 0.5; }
+  const bins = 20;
+  const hist = arr => {
+    const c = new Array(bins).fill(0);
+    arr.forEach(v => {
+      const idx = Math.min(bins - 1, Math.max(0, Math.floor(((v - lo) / (hi - lo)) * bins)));
+      c[idx]++;
+    });
+    const tot = Math.max(1, arr.length);
+    return c.map(x => x / tot);
+  };
+  const ha = hist(valsA), hb = hist(valsB);
+  const ymax = Math.max(1e-6, ...ha, ...hb);
+  const bw = (W - pad.l - pad.r) / bins;
+  const sy = v => H - pad.b - (v / ymax) * (H - pad.t - pad.b);
+
+  let bars = "";
+  for (let i = 0; i < bins; i++) {
+    const x = pad.l + i * bw;
+    bars += `<rect x="${x.toFixed(1)}" y="${sy(ha[i]).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${(H-pad.b-sy(ha[i])).toFixed(1)}" fill="#7aa2f7" fill-opacity="0.55" />`;
+    bars += `<rect x="${x.toFixed(1)}" y="${sy(hb[i]).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${(H-pad.b-sy(hb[i])).toFixed(1)}" fill="#9ece6a" fill-opacity="0.5" />`;
+  }
+  return `<div class="card">
+    <svg viewBox="0 0 ${W} ${H}">
+      <text x="${pad.l}" y="15" fill="#e6e9f2" font-size="12" font-weight="600">${esc(title)}</text>
+      ${bars}
+      <text x="${pad.l}" y="${H-8}" fill="#8e96aa" font-size="10">${lo.toFixed(2)}</text>
+      <text x="${W-pad.r}" y="${H-8}" text-anchor="end" fill="#8e96aa" font-size="10">${hi.toFixed(2)}</text>
+    </svg>
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="background:#7aa2f7"></span>A: ${esc(labelA)}</span>
+      <span class="legend-item"><span class="swatch" style="background:#9ece6a"></span>B: ${esc(labelB)}</span>
+    </div>
+  </div>`;
+}
+
+async function renderDiffTab() {
+  const el = document.getElementById("tab-diff");
+  if (state.runs.length < 2) {
+    el.innerHTML = `<div class="card empty">Need at least 2 runs to diff.</div>`;
+    return;
+  }
+  const opts = cur => state.runs.map(r => `<option value="${esc(runKey(r))}" ${runKey(r) === cur ? "selected" : ""}>${esc(r.name)} (${esc(r.study)})</option>`).join("");
+  const diff = await api(`/api/diff?a=${encodeURIComponent(state.diffA)}&b=${encodeURIComponent(state.diffB)}`);
+
+  const rows = diff.deltas.map(d => {
+    const col = d.delta == null ? "" : (d.delta > 0 ? "color:var(--accent-2)" : (d.delta < 0 ? "color:var(--danger)" : ""));
+    return `<tr>
+      <td class="mono">${esc(d.metric)}</td>
+      <td class="mono">${fmt(d.a, 4)}</td>
+      <td class="mono">${fmt(d.b, 4)}</td>
+      <td class="mono" style="${col}">${d.delta == null ? "—" : (d.delta >= 0 ? "+" : "") + fmt(d.delta, 4)}</td>
+    </tr>`;
+  }).join("");
+
+  const hists = Object.entries(diff.distributions || {}).map(([m, vals]) =>
+    svgHistOverlay(vals.a, vals.b, diff.a.meta.name, diff.b.meta.name, m)
+  ).join("");
+
+  el.innerHTML = `
+    <div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <label>Run A: <select id="diff-a">${opts(state.diffA)}</select></label>
+      <label>Run B: <select id="diff-b">${opts(state.diffB)}</select></label>
+    </div>
+    <div class="card">
+      <h3>Summary Metric Diff (B − A)</h3>
+      <table><thead><tr><th>Metric</th><th>A: ${esc(diff.a.meta.name)}</th><th>B: ${esc(diff.b.meta.name)}</th><th>Delta</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    </div>
+    <div class="grid-charts">${hists}</div>`;
+
+  document.getElementById("diff-a").onchange = e => { state.diffA = e.target.value; renderDiffTab(); };
+  document.getElementById("diff-b").onchange = e => { state.diffB = e.target.value; renderDiffTab(); };
+}
+
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.getElementById("study-select").addEventListener("change", () => loadRuns(false));
+document.getElementById("basis-select").addEventListener("change", () => loadRuns(false));
+document.getElementById("search-input").addEventListener("input", () => loadRuns(false));
+document.getElementById("sync-btn").addEventListener("click", () => loadInitial(true));
+
+loadInitial(true);
+</script>
+</body>
+</html>

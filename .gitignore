@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.python-env
+.direnv/
+*.egg-info/
+dist/
+build/
+runs/
+.DS_Store
